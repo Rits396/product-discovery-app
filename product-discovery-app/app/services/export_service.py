@@ -299,11 +299,23 @@ class ExportService:
     
     async def generate_wireframe_svg(self, wireframe_data: Dict[str, Any]) -> str:
         """Generate SVG from wireframe data."""
+        # Handle None or empty data
+        if not wireframe_data:
+            wireframe_data = {}
+            
         width = wireframe_data.get('width', 375)
         height = wireframe_data.get('height', 812)
         elements = wireframe_data.get('elements', [])
         
-        dwg = svgwrite.Drawing(size=(f"{width}px", f"{height}px"))
+        # Scale down for thumbnail display (max 300px width)
+        scale = min(1, 300 / width)
+        scaled_width = int(width * scale)
+        scaled_height = int(height * scale)
+        
+        dwg = svgwrite.Drawing(size=(f"{scaled_width}px", f"{scaled_height}px"))
+        
+        # Add viewBox to enable scaling
+        dwg['viewBox'] = f"0 0 {width} {height}"
         
         # Background
         dwg.add(dwg.rect(insert=(0, 0), size=(width, height), fill='#f9fafb', stroke='#e5e7eb'))
@@ -366,11 +378,24 @@ class ExportService:
         nodes = flow_data.get('nodes', [])
         edges = flow_data.get('edges', [])
         
+        # Handle empty flow data
+        if not nodes:
+            # Return a simple placeholder SVG
+            dwg = svgwrite.Drawing(size=("300px", "100px"))
+            dwg.add(dwg.rect(insert=(0, 0), size=(300, 100), fill='#f9fafb', stroke='#e5e7eb'))
+            dwg.add(dwg.text('No flow data available', insert=(150, 55), fill='#6b7280', font_size='14px', text_anchor='middle'))
+            return dwg.tostring()
+        
         # Calculate canvas size
         max_x = max([n.get('x', 0) for n in nodes], default=100) + 200
         max_y = max([n.get('y', 0) for n in nodes], default=100) + 100
         
         dwg = svgwrite.Drawing(size=(f"{max_x}px", f"{max_y}px"))
+        
+        # Add arrow marker definition
+        marker = dwg.marker(id='arrow', insert=(10, 5), size=(10, 10), orient='auto')
+        marker.add(dwg.path(d='M0,0 L10,5 L0,10 Z', fill='#6b7280'))
+        dwg.defs.add(marker)
         
         # Draw edges first
         node_positions = {n['id']: (n.get('x', 0), n.get('y', 0)) for n in nodes}

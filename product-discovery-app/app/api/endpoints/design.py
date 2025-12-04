@@ -72,6 +72,12 @@ async def generate_srs(
     if existing_srs and not request.regenerate:
         return existing_srs
     
+    # Delete existing SRS if regenerating
+    if existing_srs and request.regenerate:
+        db.delete(existing_srs)
+        db.commit()
+        existing_srs = None
+    
     # Prepare requirements data for AI
     req_data = [
         {
@@ -198,6 +204,10 @@ async def generate_wireframes(
     """Generate wireframes for the project."""
     project = get_project_or_404(project_id, current_user.id, db)
     
+    # Delete existing wireframes for regeneration
+    db.query(Wireframe).filter(Wireframe.project_id == project.id).delete()
+    db.commit()
+    
     # Get SRS for context
     srs = db.query(SRSDocument).filter(
         SRSDocument.project_id == project.id
@@ -210,6 +220,8 @@ async def generate_wireframes(
     ).all()
     
     ai_service = AIService()
+    export_service = ExportService()
+    
     wireframes_data = await ai_service.generate_wireframes(
         project_name=project.project_name,
         product_type=project.product_type.value,
@@ -220,15 +232,19 @@ async def generate_wireframes(
         style=request.style
     )
     
-    # Save wireframes
+    # Save wireframes with generated SVG
     wireframes = []
     for i, wf_data in enumerate(wireframes_data):
+        # Generate SVG from layout data
+        layout_data = wf_data.get("layout", {})
+        svg_content = await export_service.generate_wireframe_svg(layout_data)
+        
         wireframe = Wireframe(
             project_id=project.id,
             screen_name=wf_data["screen_name"],
             description=wf_data.get("description", ""),
-            wireframe_data=wf_data["layout"],
-            svg_content=wf_data.get("svg", ""),
+            wireframe_data=layout_data,
+            svg_content=svg_content,
             order=i
         )
         db.add(wireframe)
@@ -297,6 +313,10 @@ async def generate_user_flows(
     """Generate user flow diagrams."""
     project = get_project_or_404(project_id, current_user.id, db)
     
+    # Delete existing flows for regeneration
+    db.query(UserFlow).filter(UserFlow.project_id == project.id).delete()
+    db.commit()
+    
     # Get wireframes for context
     wireframes = db.query(Wireframe).filter(
         Wireframe.project_id == project.id
@@ -308,6 +328,8 @@ async def generate_user_flows(
     ).first()
     
     ai_service = AIService()
+    export_service = ExportService()
+    
     flows_data = await ai_service.generate_user_flows(
         project_name=project.project_name,
         product_type=project.product_type.value,
@@ -316,15 +338,19 @@ async def generate_user_flows(
         flow_type=request.flow_type
     )
     
-    # Save user flows
+    # Save user flows with generated SVG
     flows = []
     for flow_data in flows_data:
+        # Generate SVG from flow data
+        flow_graph_data = flow_data.get("flow", {})
+        svg_content = await export_service.generate_flow_svg(flow_graph_data)
+        
         flow = UserFlow(
             project_id=project.id,
             flow_name=flow_data["flow_name"],
             description=flow_data.get("description", ""),
-            flow_data=flow_data["flow"],
-            svg_content=flow_data.get("svg", "")
+            flow_data=flow_graph_data,
+            svg_content=svg_content
         )
         db.add(flow)
         flows.append(flow)
@@ -363,6 +389,10 @@ async def generate_prototype(
 ):
     """Generate interactive prototype."""
     project = get_project_or_404(project_id, current_user.id, db)
+    
+    # Delete existing prototypes for regeneration
+    db.query(Prototype).filter(Prototype.project_id == project.id).delete()
+    db.commit()
     
     # Get wireframes
     wireframes = db.query(Wireframe).filter(

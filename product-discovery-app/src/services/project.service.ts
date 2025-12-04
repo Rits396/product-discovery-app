@@ -1,4 +1,4 @@
-import api from './api';
+import api, { AI_TIMEOUT } from './api';
 import {
   Project,
   ProjectCreate,
@@ -60,7 +60,7 @@ export const projectService = {
     const response = await api.post<GeneratedQuestions>(
       `/api/projects/${projectId}/requirements/generate`,
       null,
-      { params: { category } }
+      { params: { category }, timeout: AI_TIMEOUT }
     );
     return response.data;
   },
@@ -78,7 +78,8 @@ export const projectService = {
   async generateSRS(projectId: number, regenerate = false): Promise<SRSDocument> {
     const response = await api.post<SRSDocument>(
       `/api/projects/${projectId}/srs/generate`,
-      { regenerate }
+      { regenerate },
+      { timeout: AI_TIMEOUT }
     );
     return response.data;
   },
@@ -103,7 +104,8 @@ export const projectService = {
   ): Promise<Wireframe[]> {
     const response = await api.post<Wireframe[]>(
       `/api/projects/${projectId}/wireframes/generate`,
-      options || {}
+      options || {},
+      { timeout: AI_TIMEOUT }
     );
     return response.data;
   },
@@ -124,7 +126,8 @@ export const projectService = {
   async generateUserFlows(projectId: number, flowType = 'main'): Promise<UserFlow[]> {
     const response = await api.post<UserFlow[]>(
       `/api/projects/${projectId}/flows/generate`,
-      { flow_type: flowType }
+      { flow_type: flowType },
+      { timeout: AI_TIMEOUT }
     );
     return response.data;
   },
@@ -141,7 +144,8 @@ export const projectService = {
   ): Promise<Prototype> {
     const response = await api.post<Prototype>(
       `/api/projects/${projectId}/prototype/generate`,
-      options || {}
+      options || {},
+      { timeout: AI_TIMEOUT }
     );
     return response.data;
   },
@@ -161,7 +165,8 @@ export const projectService = {
   // AI Suggestions
   async getSuggestions(projectId: number): Promise<AISuggestionsResponse> {
     const response = await api.get<AISuggestionsResponse>(
-      `/api/projects/${projectId}/suggestions`
+      `/api/projects/${projectId}/suggestions`,
+      { timeout: AI_TIMEOUT }
     );
     return response.data;
   },

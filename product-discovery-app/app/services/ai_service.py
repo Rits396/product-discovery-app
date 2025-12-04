@@ -1,8 +1,13 @@
 import json
+import logging
 from typing import List, Dict, Any, Optional
 from openai import AsyncOpenAI
 from anthropic import AsyncAnthropic
 from app.config import settings
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class AIService:
@@ -12,32 +17,71 @@ class AIService:
         self.provider = settings.AI_PROVIDER
         self.model = settings.AI_MODEL
         
+        logger.info("=" * 60)
+        logger.info("🤖 AI SERVICE INITIALIZATION")
+        logger.info(f"   Provider: {self.provider}")
+        logger.info(f"   Model: {self.model}")
+        
         if self.provider == "openai":
-            self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+            api_key = settings.OPENAI_API_KEY
+            key_status = "✅ SET" if api_key and len(api_key) > 10 else "❌ MISSING/INVALID"
+            key_preview = f"{api_key[:8]}...{api_key[-4:]}" if api_key and len(api_key) > 12 else "N/A"
+            logger.info(f"   OpenAI API Key: {key_status} ({key_preview})")
+            self.client = AsyncOpenAI(api_key=api_key)
         else:
-            self.client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+            api_key = settings.ANTHROPIC_API_KEY
+            key_status = "✅ SET" if api_key and len(api_key) > 10 else "❌ MISSING/INVALID"
+            key_preview = f"{api_key[:8]}...{api_key[-4:]}" if api_key and len(api_key) > 12 else "N/A"
+            logger.info(f"   Anthropic API Key: {key_status} ({key_preview})")
+            self.client = AsyncAnthropic(api_key=api_key)
+        
+        logger.info("=" * 60)
     
     async def _generate(self, system_prompt: str, user_prompt: str) -> str:
         """Generate content using the configured AI provider."""
-        if self.provider == "openai":
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt}
-                ],
-                temperature=0.7,
-                max_tokens=4096
-            )
-            return response.choices[0].message.content
-        else:
-            response = await self.client.messages.create(
-                model=self.model,
-                max_tokens=4096,
-                system=system_prompt,
-                messages=[{"role": "user", "content": user_prompt}]
-            )
-            return response.content[0].text
+        logger.info("-" * 50)
+        logger.info(f"🚀 AI GENERATION REQUEST")
+        logger.info(f"   Provider: {self.provider}")
+        logger.info(f"   Model: {self.model}")
+        logger.info(f"   System prompt length: {len(system_prompt)} chars")
+        logger.info(f"   User prompt length: {len(user_prompt)} chars")
+        logger.info(f"   User prompt preview: {user_prompt[:200]}...")
+        
+        try:
+            if self.provider == "openai":
+                logger.info("📤 Sending request to OpenAI...")
+                response = await self.client.chat.completions.create(
+                    model=self.model,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=0.7,
+                    max_tokens=4096
+                )
+                result = response.choices[0].message.content
+                logger.info(f"✅ OpenAI response received!")
+                logger.info(f"   Response length: {len(result)} chars")
+                logger.info(f"   Response preview: {result[:300]}...")
+                return result
+            else:
+                logger.info("📤 Sending request to Anthropic...")
+                response = await self.client.messages.create(
+                    model=self.model,
+                    max_tokens=4096,
+                    system=system_prompt,
+                    messages=[{"role": "user", "content": user_prompt}]
+                )
+                result = response.content[0].text
+                logger.info(f"✅ Anthropic response received!")
+                logger.info(f"   Response length: {len(result)} chars")
+                logger.info(f"   Response preview: {result[:300]}...")
+                return result
+        except Exception as e:
+            logger.error(f"❌ AI GENERATION FAILED!")
+            logger.error(f"   Error type: {type(e).__name__}")
+            logger.error(f"   Error message: {str(e)}")
+            raise
     
     async def generate_requirement_questions(
         self,
@@ -88,17 +132,24 @@ Existing question keys to avoid: {existing_keys}
 Generate questions that are specific, actionable, and will help build a comprehensive SRS document."""
         
         try:
+            logger.info(f"📝 GENERATING REQUIREMENT QUESTIONS for category: {category}")
             response = await self._generate(system_prompt, user_prompt)
             # Parse JSON from response
             json_start = response.find('[')
             json_end = response.rfind(']') + 1
             if json_start >= 0 and json_end > json_start:
                 questions = json.loads(response[json_start:json_end])
+                logger.info(f"✅ Successfully parsed {len(questions)} questions from AI response")
                 return questions
+            else:
+                logger.warning(f"⚠️ Could not find JSON array in AI response")
+                logger.warning(f"   Response: {response[:500]}...")
         except Exception as e:
-            print(f"AI generation error: {e}")
+            logger.error(f"❌ REQUIREMENT QUESTIONS GENERATION FAILED!")
+            logger.error(f"   Error: {type(e).__name__}: {str(e)}")
         
         # Fallback questions if AI fails
+        logger.warning(f"⚠️ Using FALLBACK questions for category: {category}")
         return self._get_fallback_questions(category)
     
     def _get_fallback_questions(self, category: str) -> List[Dict[str, Any]]:
@@ -193,15 +244,24 @@ Gathered Requirements:
 Create a professional, comprehensive SRS that covers all aspects of the project."""
         
         try:
+            logger.info(f"📄 GENERATING SRS DOCUMENT for project: {project_name}")
             response = await self._generate(system_prompt, user_prompt)
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             if json_start >= 0 and json_end > json_start:
-                return json.loads(response[json_start:json_end])
+                result = json.loads(response[json_start:json_end])
+                logger.info(f"✅ Successfully parsed SRS document from AI response")
+                logger.info(f"   Sections: {list(result.get('content', {}).keys())}")
+                return result
+            else:
+                logger.warning(f"⚠️ Could not find JSON object in AI response for SRS")
+                logger.warning(f"   Response: {response[:500]}...")
         except Exception as e:
-            print(f"SRS generation error: {e}")
+            logger.error(f"❌ SRS GENERATION FAILED!")
+            logger.error(f"   Error: {type(e).__name__}: {str(e)}")
         
         # Fallback SRS structure
+        logger.warning(f"⚠️ Using FALLBACK SRS structure")
         return {
             "content": {
                 "introduction": {
@@ -271,15 +331,27 @@ Style: {style}
 Generate 4-6 key screens with complete wireframe layouts."""
         
         try:
+            logger.info(f"🎨 GENERATING WIREFRAMES for project: {project_name}")
+            logger.info(f"   Product type: {product_type}")
+            logger.info(f"   Style: {style}")
             response = await self._generate(system_prompt, user_prompt)
             json_start = response.find('[')
             json_end = response.rfind(']') + 1
             if json_start >= 0 and json_end > json_start:
-                return json.loads(response[json_start:json_end])
+                wireframes = json.loads(response[json_start:json_end])
+                logger.info(f"✅ Successfully parsed {len(wireframes)} wireframes from AI response")
+                for wf in wireframes:
+                    logger.info(f"   - Screen: {wf.get('screen_name', 'Unknown')}")
+                return wireframes
+            else:
+                logger.warning(f"⚠️ Could not find JSON array in AI response for wireframes")
+                logger.warning(f"   Response: {response[:500]}...")
         except Exception as e:
-            print(f"Wireframe generation error: {e}")
+            logger.error(f"❌ WIREFRAME GENERATION FAILED!")
+            logger.error(f"   Error: {type(e).__name__}: {str(e)}")
         
         # Fallback wireframes
+        logger.warning(f"⚠️ Using FALLBACK wireframes for product type: {product_type}")
         return self._get_fallback_wireframes(product_type)
     
     def _get_fallback_wireframes(self, product_type: str) -> List[Dict[str, Any]]:
@@ -383,15 +455,27 @@ Available Screens: {screen_names}
 Generate user flows showing how users navigate between screens."""
         
         try:
+            logger.info(f"🔄 GENERATING USER FLOWS for project: {project_name}")
+            logger.info(f"   Flow type: {flow_type}")
+            logger.info(f"   Wireframes count: {len(wireframes)}")
             response = await self._generate(system_prompt, user_prompt)
             json_start = response.find('[')
             json_end = response.rfind(']') + 1
             if json_start >= 0 and json_end > json_start:
-                return json.loads(response[json_start:json_end])
+                flows = json.loads(response[json_start:json_end])
+                logger.info(f"✅ Successfully parsed {len(flows)} user flows from AI response")
+                for flow in flows:
+                    logger.info(f"   - Flow: {flow.get('flow_name', 'Unknown')}")
+                return flows
+            else:
+                logger.warning(f"⚠️ Could not find JSON array in AI response for user flows")
+                logger.warning(f"   Response: {response[:500]}...")
         except Exception as e:
-            print(f"User flow generation error: {e}")
+            logger.error(f"❌ USER FLOW GENERATION FAILED!")
+            logger.error(f"   Error: {type(e).__name__}: {str(e)}")
         
         # Fallback flow
+        logger.warning(f"⚠️ Using FALLBACK user flow")
         return [{
             "flow_name": "Main User Flow",
             "description": "Primary navigation flow",
@@ -417,6 +501,11 @@ Generate user flows showing how users navigate between screens."""
         theme: str = "light"
     ) -> Dict[str, Any]:
         """Generate interactive prototype data."""
+        logger.info(f"📱 GENERATING PROTOTYPE for project: {project_name}")
+        logger.info(f"   Wireframes: {len(wireframes)}")
+        logger.info(f"   Flows: {len(flows)}")
+        logger.info(f"   Theme: {theme}")
+        logger.info(f"   Animations: {include_animations}")
         
         # Build prototype from wireframes and flows
         screens = []
@@ -458,7 +547,7 @@ Generate user flows showing how users navigate between screens."""
                                         interaction["target"] = target_screen["id"]
                                         break
         
-        return {
+        result = {
             "screens": screens,
             "start_screen": screens[0]["id"] if screens else None,
             "theme": {
@@ -472,6 +561,14 @@ Generate user flows showing how users navigate between screens."""
                 "transition_duration": 300
             }
         }
+        
+        logger.info(f"✅ PROTOTYPE GENERATED")
+        logger.info(f"   Screens count: {len(screens)}")
+        logger.info(f"   Start screen: {result['start_screen']}")
+        for screen in screens:
+            logger.info(f"   - {screen.get('name', 'Unknown')}: {len(screen.get('elements', []))} elements, {len(screen.get('interactions', []))} interactions")
+        
+        return result
     
     async def get_suggestions(
         self,
@@ -508,15 +605,24 @@ Wireframes count: {len(wireframes) if wireframes else 0}"""
 Analyze this project and provide actionable suggestions for improvement."""
         
         try:
+            logger.info(f"💡 GENERATING AI SUGGESTIONS for project: {project_name}")
             response = await self._generate(system_prompt, user_prompt)
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             if json_start >= 0 and json_end > json_start:
-                return json.loads(response[json_start:json_end])
+                result = json.loads(response[json_start:json_end])
+                logger.info(f"✅ Successfully parsed AI suggestions")
+                logger.info(f"   Suggestions count: {len(result.get('suggestions', []))}")
+                logger.info(f"   Quality score: {result.get('quality_score', 'N/A')}")
+                return result
+            else:
+                logger.warning(f"⚠️ Could not find JSON object in AI response for suggestions")
         except Exception as e:
-            print(f"Suggestions generation error: {e}")
+            logger.error(f"❌ SUGGESTIONS GENERATION FAILED!")
+            logger.error(f"   Error: {type(e).__name__}: {str(e)}")
         
         # Fallback suggestions
+        logger.warning(f"⚠️ Using FALLBACK suggestions")
         suggestions = []
         quality = 0.5
         

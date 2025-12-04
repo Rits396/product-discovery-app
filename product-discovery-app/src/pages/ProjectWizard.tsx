@@ -819,15 +819,26 @@ const ProjectWizard: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 375,
-                  height: 600,
-                  background: '#fff',
-                  borderRadius: 3,
-                  overflow: 'hidden',
+                  width: 399,
+                  height: 836,
+                  background: '#000',
+                  borderRadius: '40px',
+                  padding: '12px',
                   boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
                 }}
-                dangerouslySetInnerHTML={{ __html: prototype.html_content || '' }}
-              />
+              >
+                <iframe
+                  srcDoc={prototype.html_content || ''}
+                  title="Prototype Preview"
+                  style={{
+                    width: '375px',
+                    height: '812px',
+                    border: 'none',
+                    borderRadius: '30px',
+                    background: '#fff',
+                  }}
+                />
+              </Box>
             </Box>
 
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center' }}>
@@ -843,13 +854,14 @@ const ProjectWizard: React.FC = () => {
               <Button
                 variant="contained"
                 startIcon={<Download />}
-                onClick={async () => {
+                onClick={() => {
                   const blob = new Blob([prototype.html_content || ''], { type: 'text/html' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
                   a.download = `${project?.project_name}_prototype.html`;
                   a.click();
+                  URL.revokeObjectURL(url);
                 }}
                 sx={{ background: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)', textTransform: 'none' }}
               >
@@ -980,4 +992,5 @@ const ProjectWizard: React.FC = () => {
 };
 
 export default ProjectWizard;
+
 

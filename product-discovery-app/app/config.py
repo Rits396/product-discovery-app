@@ -1,6 +1,8 @@
-  
-from pydantic_settings import BaseSettings
+# app/config.py
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
 from functools import lru_cache
+from typing import List, Union
 
 
 class Settings(BaseSettings):
@@ -9,7 +11,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
     
-    # Database (SQLite for development)
+    # Database
     DATABASE_URL: str = "sqlite:///./product_discovery.db"
     
     # Security
@@ -18,22 +20,31 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
-    # CORS
-    BACKEND_CORS_ORIGINS: list = ["http://localhost:3000", "http://localhost:3001"]
+    # CORS - stored as string, converted to list via property
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:3001"
     
     # AI Services
     OPENAI_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
-    AI_PROVIDER: str = "openai"  # or "anthropic"
-    AI_MODEL: str = "gpt-4"  # or "claude-3-sonnet-20240229"
+    AI_PROVIDER: str = "openai"
+    AI_MODEL: str = "gpt-4"
     
     # File Storage
     UPLOAD_DIR: str = "./uploads"
     MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024  # 10MB
     
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
+    @property
+    def BACKEND_CORS_ORIGINS(self) -> List[str]:
+        """Convert comma-separated CORS_ORIGINS string to list"""
+        if not self.CORS_ORIGINS:
+            return ["http://localhost:3000"]
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
+    
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        case_sensitive=True,
+        extra="ignore",
+    )
 
 
 @lru_cache()

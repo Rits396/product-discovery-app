@@ -579,7 +579,7 @@ export default ProjectView;
 
 2. **Create virtual environment**:
    ```bash
-   cd backend
+   cd app
    python -m venv venv
    source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
@@ -605,8 +605,7 @@ export default ProjectView;
 6. **Run backend**:
    ```bash
    cd app
-   python main.py
-   # Or use uvicorn directly:
+uvicorn app.main:app --reload   # Or use uvicorn directly:
    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
    ```
 
@@ -616,7 +615,7 @@ export default ProjectView;
 
 2. **Install dependencies**:
    ```bash
-   cd frontend
+   cd src
    npm install
    ```
 

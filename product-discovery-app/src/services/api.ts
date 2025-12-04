@@ -2,13 +2,20 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
+// Default timeout for regular requests
+const DEFAULT_TIMEOUT = 30000; // 30 seconds
+
 // Create axios instance
 const api = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: DEFAULT_TIMEOUT,
 });
+
+// Extended timeout for AI generation requests (2 minutes)
+export const AI_TIMEOUT = 120000;
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
